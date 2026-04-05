@@ -1,39 +1,44 @@
 # fitness-review-skill
 
-A [Claude Code](https://claude.ai/code) skill for AI-assisted workout logging, progressive overload tracking, and monthly training reviews — with optional Apple Health integration.
+A [Claude Code](https://claude.ai/code) skill for AI-assisted workout logging, progressive overload tracking, PR management, and monthly training reviews — with optional Apple Health integration.
 
 ## What It Does
 
 This skill turns Claude into a personal training assistant that:
 
-- **Reviews each session** — reads your workout log, collects RPE per exercise, asks for physiological state (sleep, weight, protein, calories)
-- **Calculates progressive overload** — automatically recommends weight/rep adjustments based on RPE
-- **Plans next week** — generates a structured training schedule respecting your equipment and time constraints
-- **Monthly reviews** — produces a detailed performance report with month-over-month comparisons, PR tracking, and improvement plans (optionally synced with Apple Health data)
+- **Reviews each session** — reads your workout log, collects RPE per exercise, asks for physiological state, detects deload needs
+- **Quick-logs sessions** — fast entry mode for busy days or retroactive logging
+- **Calculates progressive overload** — recommends weight/rep adjustments based on RPE
+- **Tracks personal records** — auto-detects and updates PRs after each session
+- **Visualizes progress** — shows lift progression over time for any exercise
+- **Detects deload needs** — flags fatigue patterns and generates deload week plans
+- **Plans next week** — generates structured training schedules with equipment validation and push/pull balance checks
+- **Monthly reviews** — detailed performance reports with month-over-month comparisons, stall detection, and improvement plans (optionally synced with Apple Health)
 
-## Modes
+## Commands
 
 | Command | Description |
 |---|---|
-| `/fitness-review` (default) | Post-session review: RPE collection → volume recalculation → overload recommendation |
-| `/fitness-plan` | Plan next week's training with equipment validation |
+| `/fitness-review` | Post-session review: RPE → volume recalc → overload recommendation |
+| `/fitness-log` | Quick log mode: fast session entry, no questions |
+| `/fitness-plan` | Plan next week with equipment validation + balance check |
+| `/fitness-deload` | Detect deload need and generate a deload week plan |
+| `/fitness-pr` | View and update personal records |
+| `/fitness-stats [exercise]` | Show progress chart for a specific lift |
 | `/fitness-monthly [YYYY-MM]` | Generate monthly training review report |
+
+Default (no command): runs `/fitness-review`.
 
 ## Setup
 
-### 1. Install the Skill
-
-Copy `SKILL.md` to your Claude Code skills directory:
+### 1. Install
 
 ```bash
-# Create the skill directory
 mkdir -p ~/.claude/skills/fitness-review
-
-# Copy the skill file
 cp SKILL.md ~/.claude/skills/fitness-review/SKILL.md
 ```
 
-### 2. Configure Your Paths
+### 2. Configure Paths
 
 Open `~/.claude/skills/fitness-review/SKILL.md` and update the Configuration section:
 
@@ -42,49 +47,68 @@ VAULT_PATH        = /path/to/your/obsidian/vault
 TRAINING_LOG_DIR  = VAULT_PATH/path/to/training/logs/
 APPLE_HEALTH_PATH = /path/to/apple_health_export/parsed/   (optional)
 METHODOLOGY_DIR   = VAULT_PATH/path/to/methodology/notes/  (optional)
+PR_FILE           = TRAINING_LOG_DIR/personal-records.md   (optional)
 ```
 
-### 3. Customize Equipment
+### 3. Set Up Your Training Log Format
 
-Edit the **Equipment Presets** section to match what you actually have at home and/or at the gym.
+Monthly log files should be named:
+- `YYYY-MM-training-log.md` (English)
+- `YYYY年MM月训练记录.md` (Chinese)
 
-### 4. Set Up Training Log Format
+Each file contains Markdown tables with: date, exercise, sets × reps × weight, and a notes/summary column.
 
-Your monthly training logs should be Markdown files named:
-- `YYYY年MM月训练记录.md` (Chinese format)
-- or `YYYY-MM-training-log.md` (English format)
+### 4. Customize Equipment
 
-Each file should contain a Markdown table with columns for: date, exercise, sets × reps × weight, and a notes/summary column.
+Edit the **Equipment Presets** section to match what you actually have. The skill uses this to prevent invalid exercise scheduling.
 
-### 5. Apple Health (Optional)
+### 5. Configure Training Split (Optional)
 
-To enable Apple Health sync:
-1. Export your health data from the iPhone Health app
-2. Parse the export (or use a tool like [apple_health_parser](https://github.com/nickcoutsos/apple-health-exporter))
-3. Place `workouts_YYYY.csv` in your configured `APPLE_HEALTH_PATH`
+Edit the **Training Split Configuration** section to define your weekly structure (PPL, Upper/Lower, Full Body, etc.) and priority muscle groups.
+
+### 6. Apple Health Integration (Optional)
+
+1. Export health data from iPhone Health app
+2. Place `workouts_YYYY.csv` in your `APPLE_HEALTH_PATH`
 
 Expected CSV columns: `startDate`, `duration_min`, `totalEnergy_kcal`
 
 ---
 
-## CNS Recovery Metric (Optional)
-
-Step 4 of the default review workflow asks about a CNS recovery indicator. The default metric is sexual activity frequency — a proxy used in some strength training methodologies (e.g., Bulgarian method variants).
-
-**This step is fully optional.** You can:
-- Skip it entirely
-- Replace it with HRV score, subjective fatigue rating (1–5), or sleep quality score
-- Edit the skill file to remove Step 4 if you don't want it
-
----
-
 ## Progressive Overload Logic
 
-| Last Set RPE | Next Session Recommendation |
+| Last Set RPE | Next Session |
 |---|---|
-| ≤ 7 | Increase weight +2.5kg |
-| 8 | Keep weight, add 1–2 reps |
-| 9–10 | Reduce weight 5% or reduce sets; prioritize recovery |
+| ≤ 7 | +2.5kg |
+| 8 | Keep weight, +1–2 reps |
+| 9 | Maintain or −5%; check recovery |
+| 10 | −5–10% or reduce sets; deload if repeated |
+
+## Deload Detection
+
+The skill automatically flags deload needs when:
+- Same exercise RPE ≥ 9 for 3+ consecutive sessions
+- 4+ consecutive weeks without a rest week
+- Persistent joint pain, motivation loss, or stalled progress
+
+Run `/fitness-deload` at any time for an analysis and a ready-to-use deload week plan.
+
+## Personal Records
+
+After each `/fitness-review`, the skill silently checks if any working weight broke a PR. If yes:
+> 🏆 New PR: Bench Press 75kg × 5 reps!
+
+PRs are stored in a simple Markdown table file. Run `/fitness-pr` to view your records, or `/fitness-pr update` to sync after a session.
+
+## CNS Recovery Step (Optional)
+
+Step 4 of the review workflow asks for a CNS recovery indicator. The default is a custom user-defined metric. You can replace it with:
+- HRV morning score
+- Subjective fatigue rating (1–5)
+- Sleep quality score
+- DOMS resolution check
+
+Or remove Step 4 entirely from the skill file.
 
 ---
 
@@ -92,15 +116,13 @@ Step 4 of the default review workflow asks about a CNS recovery indicator. The d
 
 - [Claude Code](https://claude.ai/code) (CLI or desktop app)
 - Workout logs in Markdown format
-- Obsidian (recommended, but not required)
-- Apple Watch / fitness tracker (optional, for calorie/duration data)
-
----
+- Obsidian (recommended, not required)
+- Apple Watch / fitness tracker (optional)
 
 ## License
 
-MIT — use freely, modify as needed.
+MIT
 
 ---
 
-*Built with Claude Code. Designed for strength training athletes who want data-driven, frictionless session logging.*
+*Built with Claude Code. Designed for strength athletes who want data-driven, low-friction session logging.*
